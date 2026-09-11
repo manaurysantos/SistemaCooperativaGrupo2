@@ -1,0 +1,1 @@
+Usuarios de prueba seguros: ejecutar npm run seed. Ver README.md
