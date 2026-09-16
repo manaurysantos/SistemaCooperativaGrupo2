@@ -100,3 +100,5 @@ La migración añade `monto_cuota`, `mora_pagada` y `dias_mora` a `Pago`, y evit
 - Se guardan por separado cuota, mora, días de mora y total pagado.
 - `registrado_por` siempre proviene del usuario autenticado por JWT.
 - La operación usa una transacción PostgreSQL aislada para evitar inconsistencias concurrentes.
+
+
