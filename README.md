@@ -11,12 +11,12 @@ Sistema web de gestión de cooperativa con PostgreSQL, Node.js y Express.
 - Administración de usuarios solo para `admin`.
 - Portal privado para el socio, limitado a sus propios datos.
 - Cambio de contraseña autenticado.
-- Recuperación de contraseña con token aleatorio, guardado como SHA-256 y válido por 30 minutos.
+- Recuperación de contraseña con código de 6 dígitos enviado por correo (válido 10 min, máximo 5 intentos, reenvío cada 60 s).
 - El backend nunca devuelve `password_hash`.
 
 ## Instalación desde cero
 
-1. En pgAdmin crea la base `CooperativaDBfinal` usando la Sección A de `Base de Datos/CooperativaDBfinal.sql`.
+1. En pgAdmin crea la base `CooperativaDBfinal` usando la Sección A de `database/CooperativaDBfinal.sql`.
 2. Abre Query Tool dentro de `CooperativaDBfinal` y ejecuta desde la Sección B hasta el final.
 3. Abre CMD/PowerShell en la carpeta del proyecto y ejecuta:
 
@@ -65,9 +65,22 @@ Para una presentación local funcionará con la clave de desarrollo incluida. Pa
 JWT_SECRET=una_clave_larga_aleatoria
 ```
 
-## Recuperación de contraseña
+## Recuperación de contraseña por correo
 
-En modo de desarrollo, después de ingresar el correo, el servidor devuelve el token temporal al formulario para poder probar la recuperación sin un servicio de correo. En `NODE_ENV=production` el token no se devuelve al navegador; se debe conectar un proveedor SMTP/email para enviarlo.
+Flujo: **correo → código de 6 dígitos recibido por email → nueva contraseña**.
+
+- El código se genera en el servidor, se envía al correo del usuario y **nunca** se devuelve al navegador.
+- Se guarda cifrado (HMAC-SHA256), expira a los 10 minutos y se bloquea tras 5 intentos fallidos.
+- Solo después de validar el código se habilita el formulario de nueva contraseña.
+- Para enviar correos se usa la API de **Brevo** (https://www.brevo.com), que envía a cualquier correo sin dominio propio:
+
+1. Copia `.env.example` como `.env`.
+2. Crea una cuenta gratis en Brevo y verifica tu correo como remitente (*Senders, Domains & Dedicated IPs → Senders*).
+3. Genera una API key (*SMTP & API → API Keys*) y ponla en `BREVO_API_KEY`. Pon el correo verificado en `MAIL_FROM_EMAIL`.
+4. Cada usuario debe tener registrado su correo real (desde `usuarios.html`, o con `SEED_ADMIN_EMAIL` en el `.env` antes de `npm run seed`).
+5. Prueba con `npm run test-correo -- tucorreo@gmail.com` (solo es una prueba) y reinicia con `npm start`.
+
+Si Brevo no está configurado, el servidor avisa y muestra el código **solo en la consola** (útil para pruebas locales).
 
 ## Pruebas
 
@@ -87,7 +100,7 @@ npm test
 Si ya tienes `CooperativaDBfinal` creada y no quieres perder datos, ejecuta en pgAdmin:
 
 ```text
-Base de Datos/ACTUALIZACION_PAGOS.sql
+database/ACTUALIZACION_PAGOS.sql
 ```
 
 La migración añade `monto_cuota`, `mora_pagada` y `dias_mora` a `Pago`, y evita registrar dos pagos completos para la misma cuota.

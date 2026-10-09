@@ -1,8 +1,10 @@
+require('dotenv').config({ path: require('path').join(__dirname, '.env'), quiet: true });
 const express = require('express');
 const { Pool } = require('pg');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
+const path = require('path');
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -10,7 +12,7 @@ const JWT_SECRET = process.env.JWT_SECRET || 'CAMBIA_ESTA_CLAVE_JWT_EN_PRODUCCIO
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '8h';
 
 app.use(express.json());
-app.use(express.static(__dirname));
+app.use(express.static(path.join(__dirname, 'public')));
 
 // ================================================================
 // CONEXIÓN POSTGRESQL
@@ -41,9 +43,15 @@ async function asegurarEsquemaPagos() {
                    WHERE monto_cuota IS NULL`);
 }
 
+async function asegurarEsquemaRecuperacion() {
+  //Contador de intentos fallidos del codigo de recuperación.
+  await con.query(`ALTER TABLE "Usuario" ADD COLUMN IF NOT EXISTS reset_intentos INTEGER NOT NULL DEFAULT 0`);
+}
+
 async function inicializarBaseDeDatos() {
   await con.query('SELECT 1');
   await asegurarEsquemaPagos();
+  await asegurarEsquemaRecuperacion();
   console.log('✅ PostgreSQL conectado y esquema de pagos verificado');
 }
 
@@ -141,6 +149,87 @@ function hashResetToken(token) {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
+
+
+
+function hashCodigo(idUsuario, codigo) {
+  return crypto.createHmac('sha256', JWT_SECRET).update(`${idUsuario}:${codigo}`).digest('hex');
+}
+
+function hashesIguales(a, b) {
+  const ba = Buffer.from(String(a || ''), 'hex');
+  const bb = Buffer.from(String(b || ''), 'hex');
+  return ba.length === bb.length && ba.length > 0 && crypto.timingSafeEqual(ba, bb);
+}
+
+// ----------------------------------------------------------------
+// ENViO DE CORREO (API de Brevo). Se configura en el archivo .env
+
+
+
+// ----------------------------------------------------------------
+const BREVO_API_KEY = process.env.BREVO_API_KEY;
+const MAIL_FROM_EMAIL = process.env.MAIL_FROM_EMAIL;
+const MAIL_FROM_NAME = process.env.MAIL_FROM_NAME || 'COOPBARAHONA';
+
+const mailer = (BREVO_API_KEY && MAIL_FROM_EMAIL)
+  ? {
+      async sendMail({ to, subject, text, html }) {
+        const resp = await fetch('https://api.brevo.com/v3/smtp/email', {
+          method: 'POST',
+          headers: {
+            'api-key': BREVO_API_KEY,
+            'Content-Type': 'application/json',
+            Accept: 'application/json'
+          },
+          body: JSON.stringify({
+            sender: { name: MAIL_FROM_NAME, email: MAIL_FROM_EMAIL },
+            to: [{ email: to }],
+            subject,
+            textContent: text,
+            htmlContent: html
+          })
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) throw new Error(data.message || `Brevo respondió ${resp.status}`);
+        return data;
+      }
+    }
+  : null;
+
+if (!mailer) {
+  console.warn('⚠️  Correo NO configurado: falta BREVO_API_KEY o MAIL_FROM_EMAIL en el archivo .env. Los códigos solo se verán en esta consola.');
+} else {
+  console.log(`📧 Correo listo: se enviará con Brevo desde ${MAIL_FROM_EMAIL}`);
+}
+
+async function enviarCodigoRecuperacion(destino, username, codigo, minutos) {
+  if (!mailer) {
+    // Sin SMTP configurado el codigo nunca se envia al navegador: solo se muestra en esta consola.
+    console.warn('⚠️  BREVO_API_KEY / MAIL_FROM_EMAIL no configurados (revisa el archivo .env). No se envió ningún correo.');
+    console.log(`🔑 [SOLO CONSOLA] Código de recuperación para ${username} (${destino}): ${codigo}`);
+    return;
+  }
+  await mailer.sendMail({
+    to: destino,
+    subject: `Tu código de verificación: ${codigo}`,
+    text:
+      `Hola ${username},\n\n` +
+      `Tu código para restablecer la contraseña es: ${codigo}\n\n` +
+      `Es válido por ${minutos} minutos. Si no lo solicitaste, ignora este mensaje: tu contraseña no cambiará.\n\n` +
+      `COOPBARAHONA`,
+    html:
+      `<div style="font-family:Segoe UI,Arial,sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:10px">` +
+      `<h2 style="color:#2d3748;margin-top:0">COOPBARAHONA</h2>` +
+      `<p>Hola <b>${username}</b>,</p>` +
+      `<p>Usa este código para restablecer tu contraseña:</p>` +
+      `<p style="font-size:34px;letter-spacing:10px;font-weight:700;text-align:center;background:#edf2f7;padding:14px;border-radius:8px;color:#2b6cb0">${codigo}</p>` +
+      `<p style="color:#4a5568">Es válido por <b>${minutos} minutos</b>. Si no lo solicitaste, ignora este mensaje: tu contraseña no cambiará.</p>` +
+      `</div>`
+  });
+  console.log(`📧 Código de recuperación enviado a ${destino}`);
+}
+
 app.post('/api/auth/login', async (req, res) => {
   const { usuario, username, contrasena, password } = req.body || {};
   const user = String(usuario || username || '').trim();
@@ -199,66 +288,148 @@ app.post('/api/auth/login', async (req, res) => {
   }
 });
 
+// ----------------------------------------------------------------
+// RECUPERACIÓN DE CONTRASEÑA CON CDIGO ENVIADO POR CORREO
+
+
+
+// ----------------------------------------------------------------
+const RESET_CODIGO_MINUTOS = 10;
+const RESET_MAX_INTENTOS = 5;
+const RESET_REENVIO_SEGUNDOS = 60;
+
 app.post('/api/auth/forgot-password', async (req, res) => {
   const email = String(req.body?.email || '').trim().toLowerCase();
   if (!email || !email.includes('@')) {
     return res.status(400).json({ error: 'Correo electrónico inválido.' });
   }
 
+  console.log(`🔑 Recuperación solicitada para: ${email}`);
+
+  // Respuesta uniforme para no revelar si un correo esta registrado.
+  const uniforme = {
+    ok: true,
+    message: 'Si el correo está registrado, enviamos un código de verificación. Revisa tu bandeja de entrada (y la carpeta de spam).'
+  };
+
   try {
     const result = await con.query(
-      `SELECT id_usuario, username, email
+      `SELECT id_usuario, username, email, reset_token_expira
          FROM "Usuario"
         WHERE LOWER(email) = $1 AND estado = 'activo'
         LIMIT 1`,
       [email]
     );
-
-    // Respuesta uniforme para no revelar si un correo existe.
     if (result.rows.length === 0) {
-      return res.json({ ok: true, message: 'Si el correo existe, se generaron instrucciones de recuperación.' });
+      // Solo se ve en esta consola; al navegador se le responde lo mismo siempre
+      console.log(`ℹ️  ${email} NO pertenece a ningún usuario activo. No se envió nada. (Revisa la columna email de la tabla Usuario)`);
+      return res.json(uniforme);
     }
 
-    const tokenPlano = crypto.randomBytes(32).toString('hex');
-    const tokenHash = hashResetToken(tokenPlano);
+    const u = result.rows[0];
 
+    // Anti-spam: no se genera un codigo nuevo si el anterior se pidio hace menos de 60s.
+    if (u.reset_token_expira) {
+      const creado = new Date(u.reset_token_expira).getTime() - RESET_CODIGO_MINUTOS * 60 * 1000;
+      const transcurrido = Date.now() - creado;
+      // (transcurrido < 0 ocurre con códigos de una versión anterior: no se tratan como "recientes")
+      if (transcurrido >= 0 && transcurrido < RESET_REENVIO_SEGUNDOS * 1000) {
+        const faltan = Math.ceil((RESET_REENVIO_SEGUNDOS * 1000 - transcurrido) / 1000);
+        console.log(`ℹ️  Ya se pidió un código para ${email} hace menos de ${RESET_REENVIO_SEGUNDOS} s (faltan ${faltan} s). Mira unas líneas más arriba: ahí está si ese envío salió bien o falló.`);
+        return res.json(uniforme);
+      }
+    }
+
+    const codigo = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
     await con.query(
       `UPDATE "Usuario"
           SET reset_token_hash = $1,
-              reset_token_expira = NOW() + INTERVAL '30 minutes'
-        WHERE id_usuario = $2`,
-      [tokenHash, result.rows[0].id_usuario]
+              reset_token_expira = NOW() + make_interval(mins => $2),
+              reset_intentos = 0
+        WHERE id_usuario = $3`,
+      [hashCodigo(u.id_usuario, codigo), RESET_CODIGO_MINUTOS, u.id_usuario]
     );
 
-    console.log(`🔑 Recuperación ${result.rows[0].username}: token temporal ${tokenPlano}`);
+    // Se responde primero y el correo se envia aparte, asi el tiempo de respuesta no delata si el correo existe.
+    res.json(uniforme);
+    enviarCodigoRecuperacion(u.email, u.username, codigo, RESET_CODIGO_MINUTOS)
+      .catch(async (err) => {
+        console.error(`❌ No se pudo enviar el correo a ${u.email}: ${err.message}`);
+        // El codigo no llego a nadie: se borra para que se pueda reintentar de inmediato.
+        await con.query(
+          `UPDATE "Usuario" SET reset_token_hash = NULL, reset_token_expira = NULL, reset_intentos = 0 WHERE id_usuario = $1`,
+          [u.id_usuario]
+        ).catch(() => {});
+      });
+  } catch (e) {
+    respuestaError(res, e);
+  }
+});
 
-    const respuesta = {
-      ok: true,
-      message: 'Se generó un código de recuperación válido por 30 minutos.'
-    };
+app.post('/api/auth/verify-code', async (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const codigo = String(req.body?.codigo || '').trim();
+  const invalido = { error: 'El código es incorrecto o ya expiró.' };
 
-    // En modo académico/desarrollo se devuelve el token para poder probar
-    // sin configurar un servidor SMTP. En producción NO se devuelve.
-    if (process.env.NODE_ENV !== 'production') {
-      respuesta.resetToken = tokenPlano;
+  if (!email || !/^\d{6}$/.test(codigo)) {
+    return res.status(400).json({ error: 'Introduce el código de 6 dígitos que recibiste por correo.' });
+  }
+
+  try {
+    const result = await con.query(
+      `SELECT id_usuario, reset_token_hash, reset_intentos
+         FROM "Usuario"
+        WHERE LOWER(email) = $1
+          AND estado = 'activo'
+          AND reset_token_hash IS NOT NULL
+          AND reset_token_expira > NOW()
+        LIMIT 1`,
+      [email]
+    );
+    if (result.rows.length === 0) return res.status(400).json(invalido);
+
+    const u = result.rows[0];
+
+    if (u.reset_intentos >= RESET_MAX_INTENTOS) {
+      await con.query(`UPDATE "Usuario" SET reset_token_hash = NULL, reset_token_expira = NULL, reset_intentos = 0 WHERE id_usuario = $1`, [u.id_usuario]);
+      return res.status(429).json({ error: 'Demasiados intentos fallidos. Solicita un código nuevo.' });
     }
 
-    res.json(respuesta);
+    if (!hashesIguales(u.reset_token_hash, hashCodigo(u.id_usuario, codigo))) {
+      const intentos = u.reset_intentos + 1;
+      if (intentos >= RESET_MAX_INTENTOS) {
+        await con.query(`UPDATE "Usuario" SET reset_token_hash = NULL, reset_token_expira = NULL, reset_intentos = 0 WHERE id_usuario = $1`, [u.id_usuario]);
+        return res.status(429).json({ error: 'Demasiados intentos fallidos. Solicita un código nuevo.' });
+      }
+      await con.query(`UPDATE "Usuario" SET reset_intentos = $1 WHERE id_usuario = $2`, [intentos, u.id_usuario]);
+      return res.status(400).json({ error: `Código incorrecto. Te quedan ${RESET_MAX_INTENTOS - intentos} intento(s).` });
+    }
+
+    //Codigo correcto: se consume y se entrega un permiso de un solo uso para cambiar la clave.
+    const permiso = crypto.randomBytes(32).toString('hex');
+    await con.query(
+      `UPDATE "Usuario"
+          SET reset_token_hash = $1,
+              reset_token_expira = NOW() + make_interval(mins => $2),
+              reset_intentos = 0
+        WHERE id_usuario = $3`,
+      [hashResetToken(permiso), RESET_CODIGO_MINUTOS, u.id_usuario]
+    );
+    res.json({ ok: true, resetToken: permiso, message: 'Código verificado. Ya puedes crear tu nueva contraseña.' });
   } catch (e) {
     respuestaError(res, e);
   }
 });
 
 app.post('/api/auth/reset-password', async (req, res) => {
-  const token = String(req.body?.token || '').trim();
-  const nueva = String(req.body?.nuevaContrasena || req.body?.password || '');
+  const permiso = String(req.body?.resetToken || '').trim();
+  const nueva = String(req.body?.nuevaContrasena || '');
 
-  if (!token || nueva.length < 8) {
-    return res.status(400).json({ error: 'Token válido y contraseña de al menos 8 caracteres son obligatorios.' });
+  if (!permiso || nueva.length < 8) {
+    return res.status(400).json({ error: 'La contraseña debe tener al menos 8 caracteres y el código debe estar verificado.' });
   }
 
   try {
-    const tokenHash = hashResetToken(token);
     const result = await con.query(
       `SELECT id_usuario
          FROM "Usuario"
@@ -266,11 +437,10 @@ app.post('/api/auth/reset-password', async (req, res) => {
           AND reset_token_expira > NOW()
           AND estado = 'activo'
         LIMIT 1`,
-      [tokenHash]
+      [hashResetToken(permiso)]
     );
-
     if (result.rows.length === 0) {
-      return res.status(400).json({ error: 'El código de recuperación es inválido o expiró.' });
+      return res.status(400).json({ error: 'La verificación expiró. Solicita un código nuevo.' });
     }
 
     const passwordHash = await bcrypt.hash(nueva, 12);
@@ -279,6 +449,8 @@ app.post('/api/auth/reset-password', async (req, res) => {
           SET password_hash = $1,
               reset_token_hash = NULL,
               reset_token_expira = NULL,
+              reset_intentos = 0,
+              intentos_fallidos = 0,
               sesion_activa = FALSE
         WHERE id_usuario = $2`,
       [passwordHash, result.rows[0].id_usuario]
@@ -290,7 +462,7 @@ app.post('/api/auth/reset-password', async (req, res) => {
   }
 });
 
-// Desde aquí todas las rutas /api requieren un JWT válido.
+//Desde aqui todas las rutas .
 app.use('/api', autenticarToken);
 
 app.use('/api', (req, res, next) => {
@@ -334,26 +506,110 @@ app.get('/api/auth/me', async (req, res) => {
   }
 });
 
+// Cambio de contraseña con sesión iniciada: requiere un codigo enviado al correo del usuario.
+
+
+function enmascararCorreo(email) {
+  const [u, d] = String(email).split('@');
+  return `${u.slice(0, 2)}${'*'.repeat(Math.max(1, u.length - 2))}@${d}`;
+}
+
+app.post('/api/auth/change-password/request-code', async (req, res) => {
+  try {
+    const r = await con.query(
+      `SELECT id_usuario, username, email, reset_token_expira
+         FROM "Usuario" WHERE id_usuario = $1 AND estado = 'activo'`,
+      [req.usuario.id_usuario]
+    );
+    if (!r.rows.length) return res.status(404).json({ error: 'Usuario no encontrado.' });
+    const u = r.rows[0];
+
+    if (!u.email) {
+      return res.status(400).json({ error: 'Tu usuario no tiene un correo registrado. Pide al administrador que lo agregue.' });
+    }
+    if (!mailer) {
+      console.error('❌ Se pidió un código pero falta BREVO_API_KEY o MAIL_FROM_EMAIL en el .env.');
+      return res.status(503).json({ error: 'El servidor no tiene el correo configurado. Revisa BREVO_API_KEY y MAIL_FROM_EMAIL en el archivo .env.' });
+    }
+
+    if (u.reset_token_expira) {
+      const creado = new Date(u.reset_token_expira).getTime() - RESET_CODIGO_MINUTOS * 60 * 1000;
+      const transcurrido = Date.now() - creado;
+      if (transcurrido >= 0 && transcurrido < RESET_REENVIO_SEGUNDOS * 1000) {
+        const faltan = Math.ceil((RESET_REENVIO_SEGUNDOS * 1000 - transcurrido) / 1000);
+        return res.status(429).json({ error: `Espera ${faltan} s antes de pedir otro código.` });
+      }
+    }
+
+    const codigo = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+    await con.query(
+      `UPDATE "Usuario"
+          SET reset_token_hash = $1,
+              reset_token_expira = NOW() + make_interval(mins => $2),
+              reset_intentos = 0
+        WHERE id_usuario = $3`,
+      [hashCodigo(u.id_usuario, codigo), RESET_CODIGO_MINUTOS, u.id_usuario]
+    );
+
+    try {
+      await enviarCodigoRecuperacion(u.email, u.username, codigo, RESET_CODIGO_MINUTOS);
+    } catch (err) {
+      console.error(`❌ No se pudo enviar el correo a ${u.email}: ${err.message}`);
+      await con.query(
+        `UPDATE "Usuario" SET reset_token_hash = NULL, reset_token_expira = NULL, reset_intentos = 0 WHERE id_usuario = $1`,
+        [u.id_usuario]
+      ).catch(() => {});
+      return res.status(502).json({ error: `No se pudo enviar el correo (${err.message}). Revisa BREVO_API_KEY y MAIL_FROM_EMAIL en el .env.` });
+    }
+
+    res.json({ ok: true, message: `Enviamos un código a ${enmascararCorreo(u.email)}. Es válido por ${RESET_CODIGO_MINUTOS} minutos.` });
+  } catch (e) {
+    respuestaError(res, e);
+  }
+});
+
 app.post('/api/auth/change-password', async (req, res) => {
   const actual = String(req.body?.contrasenaActual || '');
   const nueva = String(req.body?.nuevaContrasena || '');
+  const codigo = String(req.body?.codigo || '').trim();
   if (!actual || nueva.length < 8) {
     return res.status(400).json({ error: 'Indica la contraseña actual y una nueva de al menos 8 caracteres.' });
+  }
+  if (!/^\d{6}$/.test(codigo)) {
+    return res.status(400).json({ error: 'Introduce el código de 6 dígitos que enviamos a tu correo.' });
   }
 
   try {
     const result = await con.query(
-      `SELECT password_hash FROM "Usuario" WHERE id_usuario = $1`,
+      `SELECT id_usuario, password_hash, reset_token_hash, reset_token_expira, reset_intentos
+         FROM "Usuario" WHERE id_usuario = $1`,
       [req.usuario.id_usuario]
     );
-    if (!result.rows.length || !(await bcrypt.compare(actual, result.rows[0].password_hash))) {
+    const u = result.rows[0];
+    if (!u || !(await bcrypt.compare(actual, u.password_hash))) {
       return res.status(400).json({ error: 'La contraseña actual no es correcta.' });
+    }
+
+    const vigente = u.reset_token_hash && u.reset_token_expira && new Date(u.reset_token_expira) > new Date();
+    if (!vigente) {
+      return res.status(400).json({ error: 'El código expiró o no se ha solicitado. Pide uno nuevo.' });
+    }
+    if (!hashesIguales(u.reset_token_hash, hashCodigo(u.id_usuario, codigo))) {
+      const intentos = u.reset_intentos + 1;
+      if (intentos >= RESET_MAX_INTENTOS) {
+        await con.query(`UPDATE "Usuario" SET reset_token_hash = NULL, reset_token_expira = NULL, reset_intentos = 0 WHERE id_usuario = $1`, [u.id_usuario]);
+        return res.status(400).json({ error: 'Demasiados intentos. Pide un código nuevo.' });
+      }
+      await con.query(`UPDATE "Usuario" SET reset_intentos = $1 WHERE id_usuario = $2`, [intentos, u.id_usuario]);
+      return res.status(400).json({ error: `Código incorrecto. Te quedan ${RESET_MAX_INTENTOS - intentos} intento(s).` });
     }
 
     const passwordHash = await bcrypt.hash(nueva, 12);
     await con.query(
-      `UPDATE "Usuario" SET password_hash = $1 WHERE id_usuario = $2`,
-      [passwordHash, req.usuario.id_usuario]
+      `UPDATE "Usuario"
+          SET password_hash = $1, reset_token_hash = NULL, reset_token_expira = NULL, reset_intentos = 0
+        WHERE id_usuario = $2`,
+      [passwordHash, u.id_usuario]
     );
     res.json({ ok: true, message: 'Contraseña cambiada correctamente.' });
   } catch (e) {

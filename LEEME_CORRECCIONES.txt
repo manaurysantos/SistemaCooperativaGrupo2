@@ -2,8 +2,8 @@ COOPBARAHONA - VERSIÓN FINAL CORREGIDA
 =====================================
 
 1. BASE DE DATOS
-- Instalación nueva: ejecuta Base de Datos/CooperativaDBfinal.sql.
-- Si ya tienes la base con datos: ejecuta Base de Datos/ACTUALIZACION_PAGOS.sql.
+- Instalación nueva: ejecuta database/CooperativaDBfinal.sql.
+- Si ya tienes la base con datos: ejecuta database/ACTUALIZACION_PAGOS.sql.
 - Base esperada por defecto: CooperativaDBfinal.
 
 2. CONEXIÓN POSTGRESQL
