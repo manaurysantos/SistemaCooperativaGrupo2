@@ -4,6 +4,7 @@ node_modules/
 # Variables de entorno y contraseñas
 .env
 .env.*
+!.env.example
 
 # Logs
 *.log
