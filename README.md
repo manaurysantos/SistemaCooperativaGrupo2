@@ -5,7 +5,24 @@
 
 COOPBARAHONA es una aplicación web para apoyar la administración de una cooperativa de ahorros y préstamos. Integra el registro de socios, las aportaciones, las cuentas de ahorro, los préstamos, las cuotas, los pagos, los reportes y la administración de usuarios, con autenticación y control de acceso por roles.
 
-> **Estado de esta copia:** documentación elaborada a partir de los archivos incluidos en `SistemaCooperativaGrupo2(7).zip`. El repositorio contiene el código y el esquema SQL, pero se identificaron inconsistencias de rutas que deben corregirse antes de afirmar que la instalación funciona de principio a fin. Consulta [Verificaciones pendientes](#verificaciones-pendientes-antes-de-ejecutar).
+## Estudiantes
+
+| Nombre | apellido | Matricula |
+| --- | --- | --- |
+| Manaury | Santos Sanchez | `DC3822` |
+| Abraham | Almonte | `100579156` |
+| Roberto Iván | Frías R. | `EW7436` |
+| Clara | Alcántara | `100102091` |
+| Carlos | Saint – Hilaire | `100578336` |
+| Cesar | Alvares | `100013326` |
+| Omar | de la Cruz | `GJ2496` |
+| Joseph | Gutiérrez | `100574539` |
+| Luis Manuel | Feliz | `100649889` |
+| Brandon | Marinos | `100616849` |
+
+## Maestro
+
+| José Manuel  | Amado P. | `Ingeniro En Software` |
 
 ## Contenido
 
@@ -383,9 +400,8 @@ Estas observaciones se detectaron en el ZIP recibido y **no se han corregido en 
 1. **Inicio:** `package.json` usa `node server.js`, pero solo existe `scripts/server.js`. Ajustar el script `start` o reubicar el servidor de forma coherente.
 2. **Frontend:** `scripts/server.js` contiene `express.static(path.join(__dirname, 'public'))`, que busca `scripts/public/`; la carpeta real es `public/` en la raíz. Ajustar la ruta estática.
 3. **Pruebas:** `tests/security.test.js` intenta leer `server.js` desde la raíz. Corregir esa ruta o la ubicación del archivo.
-4. **Actualizaciones SQL:** el README anterior aludía a `database/ACTUALIZACION_PAGOS.sql`, pero dicho archivo no está en el ZIP. Utilizar y revisar el esquema consolidado disponible; no asumir que una migración separada existe.
-5. **Credenciales:** el código incluye valores de respaldo de desarrollo para PostgreSQL y JWT. Sustituirlos por configuración obligatoria segura antes de cualquier despliegue.
-6. **Validación final:** ejecutar la aplicación, comprobar la conexión a PostgreSQL, recorrer los módulos, ejecutar pruebas y confirmar el envío real de correos. Esta validación no se ha realizado al redactar este documento.
+4. **Credenciales:** el código incluye valores de respaldo de desarrollo para PostgreSQL y JWT. Sustituirlos por configuración obligatoria segura antes de cualquier despliegue.
+5. **Validación final:** ejecutar la aplicación, comprobar la conexión a PostgreSQL, recorrer los módulos, ejecutar pruebas y confirmar el envío real de correos. Esta validación no se ha realizado al redactar este documento.
 
 ---
 
