@@ -11,8 +11,8 @@ Valores predeterminados:
 - host: localhost
 - puerto: 5432
 - usuario: postgres
-- contraseña local configurada: Angeury
-- base: CooperativaDBfinal
+- contraseña local configurada:Tu_contraseña
+- base: Tu_basededato
 
 Puedes sobrescribirlos con PGHOST, PGPORT, PGUSER, PGPASSWORD y PGDATABASE.
 

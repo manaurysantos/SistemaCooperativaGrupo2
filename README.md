@@ -51,8 +51,8 @@ Valores predeterminados del proyecto:
 host: localhost
 port: 5432
 user: postgres
-password: Angeury
-database: CooperativaDBfinal
+password: Tu_password
+database: tu_basedato
 ```
 
 Puedes cambiarlos con variables de entorno: `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`.
