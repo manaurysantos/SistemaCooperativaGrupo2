@@ -23,6 +23,7 @@ COOPBARAHONA es una aplicación web para apoyar la administración de una cooper
 ## Maestro
 
 | José Manuel  | Amado P. | `Ingeniro En Software` |
+| --- | --- | --- |
 
 ## Contenido
 
