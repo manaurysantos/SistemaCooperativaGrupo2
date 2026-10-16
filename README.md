@@ -7,7 +7,7 @@ COOPBARAHONA es una aplicación web para apoyar la administración de una cooper
 
 ## Estudiantes
 
-| Nombre | apellido | Matricula |
+| Nombre | Apellido | Matricula |
 | --- | --- | --- |
 | Manaury | Santos Sanchez | `DC3822` |
 | Abraham | Almonte | `100579156` |

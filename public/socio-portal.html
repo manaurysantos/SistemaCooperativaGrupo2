@@ -1,8 +1,35 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mi cuenta - COOPBARAHONA</title>
-<link rel="stylesheet" href="./css/socios.css"><style>.wrap{max-width:1000px;margin:30px auto;padding:16px}.card2{background:white;padding:18px;border-radius:12px;margin:16px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}.item{padding:12px;background:#f7fafc;border-radius:8px}</style></head>
-<body><div class="wrap"><h1>🏦 Portal del Socio</h1><p id="bienvenida"></p><button class="btn btn-secondary" onclick="COOPAuth.logout()">Cerrar sesión</button>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Mi cuenta - COOPBARAHONA</title>
+    <link rel="stylesheet" href="./css/socios.css">
+    <style>.wrap{max-width:1000px;margin:30px auto;padding:16px}.card2{background:rgb(241, 239, 239);padding:18px;border-radius:12px;margin:16px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}.item{padding:12px;background:#fcf8f7;border-radius:8px}</style>
+</head>
+<body>
+    <div class="wrap">
+        <h1>🏦 Portal del Socio</h1>
+        <p id="bienvenida"></p>
+        <button class="btn btn-secondary" onclick="COOPAuth.logout()">Cerrar sesión</button>
 <div id="contenido"></div>
-<section class="card2"><h2>Cambiar mi contraseña</h2><form id="form-socio-pass"><div class="grid"><div><label>Actual</label><input id="sp-actual" type="password" required></div><div><label>Nueva</label><input id="sp-nueva" type="password" minlength="8" required></div><div><label>Confirmar</label><input id="sp-conf" type="password" minlength="8" required></div></div><button class="btn btn-primary" style="margin-top:12px">Cambiar contraseña</button></form><p id="sp-msg"></p></section>
-</div><script src="./js/auth.js"></script><script src="./js/socio-portal.js"></script></body></html>
+<section class="card2">
+    <h2>Cambiar mi contraseña</h2>
+    <form id="form-socio-pass">
+        <div class="grid"><div>
+            <label>Actual</label>
+            <input id="sp-actual" type="password" required></div>
+            <div><label>Nueva</label><input id="sp-nueva" type="password" minlength="8" required>
+            </div>
+            <div>
+                <label>Confirmar</label>
+                <input id="sp-conf" type="password" minlength="8" required>
+            </div>
+        </div>
+        <div style="margin-top:12px">
+            <button type="button" id="sp-enviar-codigo" class="btn btn-secondary">Enviar código a mi correo</button></div><div id="sp-codigo-box" hidden><label for="sp-codigo">Código de verificación de 6 dígitos</label><input id="sp-codigo" inputmode="numeric" maxlength="6" pattern="[0-9]{6}"></div><button class="btn btn-primary" style="margin-top:12px">Cambiar contraseña</button></form><p id="sp-msg"></p></section>
+</div>
+<script src="./js/auth.js"></script>
+<script src="./js/socio-portal.js"></script>
+</body>
+</html>

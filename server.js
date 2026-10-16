@@ -46,6 +46,16 @@ async function asegurarEsquemaPagos() {
 async function asegurarEsquemaRecuperacion() {
   //Contador de intentos fallidos del codigo de recuperación.
   await con.query(`ALTER TABLE "Usuario" ADD COLUMN IF NOT EXISTS reset_intentos INTEGER NOT NULL DEFAULT 0`);
+  // Instalar la tabla de autorización sin borrar usuarios ni ejecutar el esquema destructivo.
+  await con.query(`CREATE TABLE IF NOT EXISTS "AdminPasswordReset" (
+    id_admin INTEGER NOT NULL REFERENCES "Usuario"(id_usuario) ON DELETE CASCADE,
+    id_objetivo INTEGER NOT NULL REFERENCES "Usuario"(id_usuario) ON DELETE CASCADE,
+    codigo_hash VARCHAR(64) NOT NULL,
+    expira_en TIMESTAMPTZ NOT NULL,
+    creado_en TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    intentos INTEGER NOT NULL DEFAULT 0 CHECK (intentos BETWEEN 0 AND 5),
+    PRIMARY KEY(id_admin,id_objetivo)
+  )`);
 }
 
 async function inicializarBaseDeDatos() {
@@ -198,17 +208,14 @@ const mailer = (BREVO_API_KEY && MAIL_FROM_EMAIL)
   : null;
 
 if (!mailer) {
-  console.warn('⚠️  Correo NO configurado: falta BREVO_API_KEY o MAIL_FROM_EMAIL en el archivo .env. Los códigos solo se verán en esta consola.');
+  console.warn('⚠️  Correo NO configurado: se requiere BREVO_API_KEY y MAIL_FROM_EMAIL en .env.');
 } else {
   console.log(`📧 Correo listo: se enviará con Brevo desde ${MAIL_FROM_EMAIL}`);
 }
 
 async function enviarCodigoRecuperacion(destino, username, codigo, minutos) {
   if (!mailer) {
-    // Sin SMTP configurado el codigo nunca se envia al navegador: solo se muestra en esta consola.
-    console.warn('⚠️  BREVO_API_KEY / MAIL_FROM_EMAIL no configurados (revisa el archivo .env). No se envió ningún correo.');
-    console.log(`🔑 [SOLO CONSOLA] Código de recuperación para ${username} (${destino}): ${codigo}`);
-    return;
+    throw new Error('Correo no configurado: BREVO_API_KEY y MAIL_FROM_EMAIL son obligatorios.');
   }
   await mailer.sendMail({
     to: destino,
@@ -627,6 +634,16 @@ app.post('/api/auth/logout', async (req, res) => {
   } catch (e) {
     respuestaError(res, e);
   }
+});
+
+// Usuarios elegibles para vincular al socio, únicamente visibles al administrador.
+app.get('/api/socios/usuarios-disponibles', soloRoles('admin'), async (_req, res) => {
+  try {
+    const r = await con.query(`SELECT u.id_usuario, u.username, u.email, s.id_socio
+      FROM "Usuario" u LEFT JOIN "Socio" s ON s.id_usuario = u.id_usuario
+      WHERE u.rol = 'socio' ORDER BY u.username`);
+    res.json(r.rows);
+  } catch (e) { respuestaError(res, e); }
 });
 
 // Vista privada para el rol socio: solamente sus propios datos.
@@ -1178,8 +1195,12 @@ app.post('/api/Usuario', soloRoles('admin'), async (req, res) => {
   }
 });
 
+// El restablecimiento de contraseñas desde Administración de Usuarios está deshabilitado.
+// Los usuarios pueden usar los flujos personales de recuperación y perfil.
+
 app.put('/api/Usuario/:id', soloRoles('admin'), async (req, res) => {
   const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ error: 'ID de usuario inválido.' });
   const data = toSnakeCase(req.body);
   const campos = [];
   const valores = [];
@@ -1201,12 +1222,8 @@ app.put('/api/Usuario/:id', soloRoles('admin'), async (req, res) => {
       agregar('rol', rol);
     }
     const nuevaPassword = data.password || data.contrasena;
-    if (nuevaPassword !== undefined && String(nuevaPassword).length) {
-      if (String(nuevaPassword).length < 8) {
-        return res.status(400).json({ error: 'La nueva contraseña debe tener al menos 8 caracteres.' });
-      }
-      agregar('password_hash', await bcrypt.hash(String(nuevaPassword), 12));
-    }
+    if (nuevaPassword !== undefined) return res.status(403).json({ error: 'No está permitido cambiar contraseñas desde Administración de Usuarios.' });
+
 
     if (!campos.length) return res.status(400).json({ error: 'No se recibieron cambios.' });
     valores.push(id);
@@ -1285,6 +1302,15 @@ app.post('/api/:tabla', async (req, res) => {
     const data = toSnakeCase(req.body);
     delete data[TABLES[tabla].pk];
 
+    if (tabla === 'Socio') {
+      if (req.usuario.rol !== 'admin') return res.status(403).json({ error: 'Solo el administrador puede registrar socios.' });
+      if (data.id_usuario != null && data.id_usuario !== '') {
+        const valid = await con.query(`SELECT u.id_usuario FROM "Usuario" u
+          WHERE u.id_usuario = $1 AND u.rol = 'socio'
+          AND NOT EXISTS (SELECT 1 FROM "Socio" s WHERE s.id_usuario = u.id_usuario)`, [data.id_usuario]);
+        if (!valid.rows.length) return res.status(409).json({ error: 'La cuenta no existe, no es socio o ya está vinculada.' });
+      } else data.id_usuario = null;
+    }
     const keys = Object.keys(data);
     if (keys.length === 0) return res.status(400).json({ error: 'No se recibieron datos.' });
 
@@ -1310,6 +1336,15 @@ app.put('/api/:tabla/:id', async (req, res) => {
     const pk = TABLES[tabla].pk; // ✅ Cuenta_ahorro usa id_cuenta correctamente.
     delete data[pk];
 
+    if (tabla === 'Socio') {
+      if (req.usuario.rol !== 'admin') return res.status(403).json({ error: 'Solo el administrador puede modificar socios.' });
+      if (data.id_usuario != null && data.id_usuario !== '') {
+        const valid = await con.query(`SELECT u.id_usuario FROM "Usuario" u
+          WHERE u.id_usuario = $1 AND u.rol = 'socio'
+          AND NOT EXISTS (SELECT 1 FROM "Socio" s WHERE s.id_usuario = u.id_usuario AND s.id_socio <> $2)`, [data.id_usuario, Number(id)]);
+        if (!valid.rows.length) return res.status(409).json({ error: 'La cuenta no existe, no es socio o pertenece a otro socio.' });
+      } else data.id_usuario = null;
+    }
     const keys = Object.keys(data);
     if (keys.length === 0) return res.status(400).json({ error: 'No se recibieron cambios.' });
 

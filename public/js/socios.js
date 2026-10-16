@@ -8,6 +8,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const hoy = new Date().toISOString().split("T")[0];
   document.getElementById("fechaIngreso").value = hoy;
   cargarSocios();
+  cargarUsuariosSocios();
 });
 
 // ─── CARGAR LISTA DE SOCIOS ───────────────────────────────────────────────────
@@ -71,7 +72,7 @@ async function guardarSocio(e) {
 
   const id = document.getElementById("socio-id").value;
   const datos = {
-    id_usuario: parseInt(localStorage.getItem("user_id")) || 1,
+    id_usuario: document.getElementById("usuario-socio").value ? Number(document.getElementById("usuario-socio").value) : null,
     nombre: document.getElementById("nombre").value.trim(),
     apellido: document.getElementById("apellido").value.trim(),
     dni: document.getElementById("dni").value.trim(),
@@ -140,6 +141,7 @@ function editarSocio(id) {
 
     // Cargar datos en el formulario
     document.getElementById("socio-id").value = socio.id_socio;
+    document.getElementById("usuario-socio").value = socio.id_usuario || "";
     document.getElementById("nombre").value = socio.nombre || '';
     document.getElementById("apellido").value = socio.apellido || '';
     document.getElementById("dni").value = socio.dni || '';
@@ -244,4 +246,14 @@ function escHtml(str) {
 
 function escAttr(str) {
   return String(str).replace(/'/g, "\\'").replace(/"/g, "&quot;");
+}
+async function cargarUsuariosSocios() {
+  const selector = document.getElementById('usuario-socio');
+  try {
+    const r = await fetch('/api/socios/usuarios-disponibles');
+    const datos = await r.json();
+    if (!r.ok) throw new Error(datos.error || 'Error al consultar usuarios');
+    selector.innerHTML = '<option value="">Sin cuenta vinculada</option>' + datos.map(u =>
+      `<option value="${u.id_usuario}">${escHtml(u.username)} (${escHtml(u.email || 'sin correo')})${u.id_socio ? ' — socio #'+u.id_socio : ''}</option>`).join('');
+  } catch (e) { selector.innerHTML = '<option value="">No se pudieron cargar los usuarios</option>'; mostrarMensaje(e.message, 'error'); }
 }

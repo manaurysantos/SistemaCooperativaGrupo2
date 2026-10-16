@@ -4,12 +4,11 @@
    Integra el esquema principal y la actualización del módulo de pagos.
 
    IMPORTANTE EN pgAdmin:
-   1) Conéctate primero a la base "postgres" y ejecuta SOLO la SECCIÓN A.
-   2) Luego abre Query Tool sobre la base "CooperativaDBfinal" y ejecuta
-      desde la sección B hasta el final.
-
-   Si "CooperativaDBfinal" ya existe, puedes omitir la SECCIÓN A y ejecutar
-   directamente la SECCIÓN B dentro de "CooperativaDBfinal".
+   Ejecutar el archivo completo conectado a la base "CooperativaDBfinal".
+   Si la base aún no existe, créala primero desde pgAdmin.
+   ADVERTENCIA: este script RECREA las tablas y BORRA sus datos existentes.
+    Incluye AdminPasswordReset: NO ejecutar migración adicional.
+   Realiza una copia de seguridad antes de ejecutarlo.
    ================================================================ */
 
 -- ================================================================
@@ -20,10 +19,10 @@
 -- Si quieres recrearla desde cero, primero desconecta cualquier sesión
 -- que esté usando CooperativaDBfinal y descomenta las dos líneas siguientes:
 -- DROP DATABASE IF EXISTS "CooperativaDBfinal";
--- CREATE DATABASE "CooperativaDBfinal" WITH ENCODING='UTF8';
+-- -- CREATE DATABASE "CooperativaDBfinal" WITH ENCODING='UTF8'; -- Ejecutar por separado solo si no existe.
 
 -- Para una instalación nueva, ejecutar esta línea una sola vez:
-CREATE DATABASE "CooperativaDBfinal" WITH ENCODING='UTF8';
+-- CREATE DATABASE "CooperativaDBfinal" WITH ENCODING='UTF8'; -- Ejecutar por separado solo si no existe.
 
 -- ================================================================
 -- SECCIÓN B - ESQUEMA COMPLETO
@@ -33,6 +32,7 @@ CREATE DATABASE "CooperativaDBfinal" WITH ENCODING='UTF8';
 BEGIN;
 
 -- Limpiar objetos si se ejecuta nuevamente dentro de CooperativaDBfinal.
+DROP TABLE IF EXISTS "AdminPasswordReset" CASCADE;
 DROP TABLE IF EXISTS "Reporte" CASCADE;
 DROP TABLE IF EXISTS "Pago" CASCADE;
 DROP TABLE IF EXISTS "Cuota" CASCADE;
@@ -258,9 +258,26 @@ CREATE TABLE "Reporte" (
 );
 
 -- ================================================================
+-- 2.1 RECUPERACIÓN ADMINISTRATIVA DE CONTRASEÑAS
+-- Código enviado al correo del administrador autenticado.
+-- ================================================================
+-- Tabla incluida en la instalación completa; no requiere migración separada.
+CREATE TABLE IF NOT EXISTS "AdminPasswordReset" (
+ id_admin INTEGER NOT NULL REFERENCES "Usuario"(id_usuario) ON DELETE CASCADE,
+ id_objetivo INTEGER NOT NULL REFERENCES "Usuario"(id_usuario) ON DELETE CASCADE,
+ codigo_hash VARCHAR(64) NOT NULL,
+ expira_en TIMESTAMPTZ NOT NULL,
+ creado_en TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+ intentos INTEGER NOT NULL DEFAULT 0 CHECK (intentos BETWEEN 0 AND 5),
+ PRIMARY KEY(id_admin,id_objetivo)
+);
+
+-- ================================================================
 -- 3. ÍNDICES
 -- ================================================================
 
+-- Garantiza que cada usuario solo pueda vincularse con un socio.
+CREATE UNIQUE INDEX uq_socio_id_usuario ON "Socio" (id_usuario) WHERE id_usuario IS NOT NULL;
 CREATE INDEX idx_socio_nombre ON "Socio" (apellido, nombre);
 CREATE INDEX idx_socio_estado ON "Socio" (estado);
 CREATE INDEX idx_aportacion_socio ON "Aportacion" (id_socio);
@@ -377,10 +394,30 @@ EXECUTE FUNCTION fn_actualizar_estado_prestamo();
 --   cajero / Cajero123!
 --   socio  / Socio123!
 
+-- ================================================================
+-- 6. VALIDACIÓN DE VÍNCULOS SOCIO - USUARIO
+-- Consultas de diagnóstico (no alteran registros).
+-- ================================================================
+
+-- Todos los socios y sus usuarios vinculados
+SELECT s.id_socio, s.nombre, s.apellido, s.id_usuario, u.username, u.rol
+FROM "Socio" s LEFT JOIN "Usuario" u ON u.id_usuario = s.id_usuario
+ORDER BY s.id_socio;
+
+-- Socios sin cuenta de usuario o vinculados a un rol distinto de socio
+SELECT s.id_socio, s.nombre, s.apellido, s.id_usuario, u.rol
+FROM "Socio" s LEFT JOIN "Usuario" u ON u.id_usuario = s.id_usuario
+WHERE s.id_usuario IS NULL OR u.rol IS DISTINCT FROM 'socio';
+
+-- Vínculos duplicados (el índice único impide nuevos duplicados)
+SELECT id_usuario, COUNT(*) AS total
+FROM "Socio" WHERE id_usuario IS NOT NULL
+GROUP BY id_usuario HAVING COUNT(*) > 1;
+
 COMMIT;
 
 -- ================================================================
--- 6. CONSULTAS DE VERIFICACIÓN
+-- 7. CONSULTAS DE VERIFICACIÓN
 -- ================================================================
 
 SELECT 'Usuario' AS tabla, COUNT(*) AS registros FROM "Usuario"
@@ -402,9 +439,11 @@ UNION ALL
 SELECT 'Reporte', COUNT(*) FROM "Reporte";
 
 -- ================================================================
--- 7. SEGURIDAD
+-- 8. SEGURIDAD
 -- ================================================================
 -- password_hash almacena hashes bcrypt generados por seed.js/server.js.
 -- Nunca guardes contraseñas reales directamente en PostgreSQL.
 -- La recuperación de contraseña usa un código de 6 dígitos enviado por correo:
 -- se guarda como HMAC-SHA256, expira en 10 minutos y se bloquea tras 5 intentos fallidos.
+
+
