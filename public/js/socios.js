@@ -121,6 +121,7 @@ async function guardarSocio(e) {
     );
     limpiarFormulario();
     await cargarSocios();
+    await cargarUsuariosSocios();
   } catch (err) {
     mostrarMensaje("Error de conexión: " + err.message, "error");
   } finally {
@@ -130,7 +131,7 @@ async function guardarSocio(e) {
 }
 
 // ─── EDITAR SOCIO (✅ CORREGIDO) ──────────────────────────────────────────────
-function editarSocio(id) {
+async function editarSocio(id) {
   try {
     // Buscar el socio directamente en la lista que ya cargamos en memoria
     const socio = sociosList.find(s => s.id_socio === id);
@@ -141,6 +142,8 @@ function editarSocio(id) {
 
     // Cargar datos en el formulario
     document.getElementById("socio-id").value = socio.id_socio;
+    // Refrescar el selector antes de establecer la vinculación existente.
+    await cargarUsuariosSocios();
     document.getElementById("usuario-socio").value = socio.id_usuario || "";
     document.getElementById("nombre").value = socio.nombre || '';
     document.getElementById("apellido").value = socio.apellido || '';
@@ -197,6 +200,7 @@ async function confirmarEliminar() {
     mostrarMensaje("Socio eliminado exitosamente.", "exito");
     cerrarModal();
     await cargarSocios();
+    await cargarUsuariosSocios();
   } catch (err) {
     mostrarMensaje("Error de conexión: " + err.message, "error");
   }
@@ -254,6 +258,6 @@ async function cargarUsuariosSocios() {
     const datos = await r.json();
     if (!r.ok) throw new Error(datos.error || 'Error al consultar usuarios');
     selector.innerHTML = '<option value="">Sin cuenta vinculada</option>' + datos.map(u =>
-      `<option value="${u.id_usuario}">${escHtml(u.username)} (${escHtml(u.email || 'sin correo')})${u.id_socio ? ' — socio #'+u.id_socio : ''}</option>`).join('');
+      `<option value="${u.id_usuario}">${escHtml(u.username)} (${escHtml(u.email || 'sin correo')})${u.id_socio ? ' — vinculado a socio #'+u.id_socio : ''}</option>`).join('');
   } catch (e) { selector.innerHTML = '<option value="">No se pudieron cargar los usuarios</option>'; mostrarMensaje(e.message, 'error'); }
 }

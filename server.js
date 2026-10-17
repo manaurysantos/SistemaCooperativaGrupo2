@@ -636,12 +636,12 @@ app.post('/api/auth/logout', async (req, res) => {
   }
 });
 
-// Usuarios elegibles para vincular al socio, únicamente visibles al administrador.
-app.get('/api/socios/usuarios-disponibles', soloRoles('admin'), async (_req, res) => {
+// Cuentas de socio existentes, consultables por administrador y cajero.
+app.get('/api/socios/usuarios-disponibles', soloRoles('admin', 'cajero'), async (_req, res) => {
   try {
     const r = await con.query(`SELECT u.id_usuario, u.username, u.email, s.id_socio
       FROM "Usuario" u LEFT JOIN "Socio" s ON s.id_usuario = u.id_usuario
-      WHERE u.rol = 'socio' ORDER BY u.username`);
+      WHERE u.rol = 'socio' AND u.estado = 'activo' ORDER BY u.username`);
     res.json(r.rows);
   } catch (e) { respuestaError(res, e); }
 });
@@ -1303,10 +1303,10 @@ app.post('/api/:tabla', async (req, res) => {
     delete data[TABLES[tabla].pk];
 
     if (tabla === 'Socio') {
-      if (req.usuario.rol !== 'admin') return res.status(403).json({ error: 'Solo el administrador puede registrar socios.' });
+      if (!['admin', 'cajero'].includes(req.usuario.rol)) return res.status(403).json({ error: 'No tiene permiso para registrar socios.' });
       if (data.id_usuario != null && data.id_usuario !== '') {
         const valid = await con.query(`SELECT u.id_usuario FROM "Usuario" u
-          WHERE u.id_usuario = $1 AND u.rol = 'socio'
+          WHERE u.id_usuario = $1 AND u.rol = 'socio' AND u.estado = 'activo'
           AND NOT EXISTS (SELECT 1 FROM "Socio" s WHERE s.id_usuario = u.id_usuario)`, [data.id_usuario]);
         if (!valid.rows.length) return res.status(409).json({ error: 'La cuenta no existe, no es socio o ya está vinculada.' });
       } else data.id_usuario = null;
@@ -1337,10 +1337,10 @@ app.put('/api/:tabla/:id', async (req, res) => {
     delete data[pk];
 
     if (tabla === 'Socio') {
-      if (req.usuario.rol !== 'admin') return res.status(403).json({ error: 'Solo el administrador puede modificar socios.' });
+      if (!['admin', 'cajero'].includes(req.usuario.rol)) return res.status(403).json({ error: 'No tiene permiso para modificar socios.' });
       if (data.id_usuario != null && data.id_usuario !== '') {
         const valid = await con.query(`SELECT u.id_usuario FROM "Usuario" u
-          WHERE u.id_usuario = $1 AND u.rol = 'socio'
+          WHERE u.id_usuario = $1 AND u.rol = 'socio' AND u.estado = 'activo'
           AND NOT EXISTS (SELECT 1 FROM "Socio" s WHERE s.id_usuario = u.id_usuario AND s.id_socio <> $2)`, [data.id_usuario, Number(id)]);
         if (!valid.rows.length) return res.status(409).json({ error: 'La cuenta no existe, no es socio o pertenece a otro socio.' });
       } else data.id_usuario = null;
