@@ -75,7 +75,7 @@ async function guardarUsuario(id){
 
 async function eliminarUsuario(id){
   if(!confirm('¿Eliminar este usuario? Si tiene datos relacionados, cámbialo a inactivo.')) return;
-  try{await api(`/api/Usuario/${id}`,{method:'DELETE'});mensaje('Usuario eliminado.');cargarUsuarios()}
+  try{const resultado=await api(`/api/Usuario/${id}`,{method:'DELETE'});mensaje(resultado.mensaje || 'Operación completada.');cargarUsuarios()}
   catch(e){mensaje(e.message,false)}
 }
 

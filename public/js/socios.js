@@ -197,7 +197,7 @@ async function confirmarEliminar() {
       return;
     }
 
-    mostrarMensaje("Socio eliminado exitosamente.", "exito");
+    mostrarMensaje(resultado.mensaje || "Operación completada.", "exito");
     cerrarModal();
     await cargarSocios();
     await cargarUsuariosSocios();

@@ -636,12 +636,12 @@ app.post('/api/auth/logout', async (req, res) => {
   }
 });
 
-// Usuarios elegibles para vincular al socio, únicamente visibles al administrador.
-app.get('/api/socios/usuarios-disponibles', soloRoles('admin'), async (_req, res) => {
+// Cuentas de socio existentes, consultables por administrador y cajero.
+app.get('/api/socios/usuarios-disponibles', soloRoles('admin', 'cajero'), async (_req, res) => {
   try {
     const r = await con.query(`SELECT u.id_usuario, u.username, u.email, s.id_socio
       FROM "Usuario" u LEFT JOIN "Socio" s ON s.id_usuario = u.id_usuario
-      WHERE u.rol = 'socio' ORDER BY u.username`);
+      WHERE u.rol = 'socio' AND u.estado = 'activo' ORDER BY u.username`);
     res.json(r.rows);
   } catch (e) { respuestaError(res, e); }
 });
@@ -1243,24 +1243,37 @@ app.put('/api/Usuario/:id', soloRoles('admin'), async (req, res) => {
   }
 });
 
+// Eliminación segura: conserva registros que tengan referencias financieras.
 app.delete('/api/Usuario/:id', soloRoles('admin'), async (req, res) => {
   const id = Number(req.params.id);
-  if (id === req.usuario.id_usuario) {
-    return res.status(400).json({ error: 'No puedes eliminar tu propio usuario mientras tienes la sesión iniciada.' });
-  }
+  if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ error: 'ID inválido.' });
+  if (id === Number(req.usuario.id_usuario)) return res.status(403).json({ error: 'No puedes eliminar tu propia cuenta.' });
+  const client = await con.connect();
   try {
-    const result = await con.query(
-      `DELETE FROM "Usuario" WHERE id_usuario = $1 RETURNING id_usuario`,
-      [id]
-    );
-    if (!result.rows.length) return res.status(404).json({ error: 'Usuario no encontrado.' });
-    res.json({ ok: true, id });
-  } catch (e) {
-    if (e.code === '23503') {
-      return res.status(409).json({ error: 'Este usuario está relacionado con otros registros. Puedes cambiar su estado a inactivo.' });
+    await client.query('BEGIN');
+    // Serializa operaciones administrativas concurrentes sobre el último administrador.
+    await client.query('SELECT pg_advisory_xact_lock(729001)');
+    const usuario = await client.query('SELECT id_usuario, rol, estado FROM "Usuario" WHERE id_usuario=$1 FOR UPDATE', [id]);
+    if (!usuario.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Usuario no encontrado.' }); }
+    if (usuario.rows[0].rol === 'admin' && usuario.rows[0].estado === 'activo') {
+      const activos = await client.query('SELECT COUNT(*)::int AS total FROM "Usuario" WHERE rol=$1 AND estado=$2', ['admin','activo']);
+      if (activos.rows[0].total <= 1) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'No se puede eliminar el último administrador activo.' }); }
     }
-    respuestaError(res, e);
-  }
+    await client.query('SAVEPOINT intentar_borrar');
+    let accion = 'eliminado';
+    try {
+      await client.query('DELETE FROM "Usuario" WHERE id_usuario=$1', [id]);
+      await client.query('RELEASE SAVEPOINT intentar_borrar');
+    } catch (e) {
+      await client.query('ROLLBACK TO SAVEPOINT intentar_borrar');
+      if (e.code !== '23503') throw e;
+      await client.query('UPDATE "Usuario" SET estado=$1 WHERE id_usuario=$2', ['inactivo', id]);
+      accion = 'desactivado';
+    }
+    await client.query('COMMIT');
+    res.json({ ok: true, id, accion, mensaje: accion === 'desactivado' ? 'Usuario desactivado: conserva registros relacionados.' : 'Usuario eliminado definitivamente.' });
+  } catch(e) { await client.query('ROLLBACK').catch(()=>{}); respuestaError(res,e); }
+  finally { client.release(); }
 });
 
 // ================================================================
@@ -1303,10 +1316,10 @@ app.post('/api/:tabla', async (req, res) => {
     delete data[TABLES[tabla].pk];
 
     if (tabla === 'Socio') {
-      if (req.usuario.rol !== 'admin') return res.status(403).json({ error: 'Solo el administrador puede registrar socios.' });
+      if (!['admin', 'cajero'].includes(req.usuario.rol)) return res.status(403).json({ error: 'No tiene permiso para registrar socios.' });
       if (data.id_usuario != null && data.id_usuario !== '') {
         const valid = await con.query(`SELECT u.id_usuario FROM "Usuario" u
-          WHERE u.id_usuario = $1 AND u.rol = 'socio'
+          WHERE u.id_usuario = $1 AND u.rol = 'socio' AND u.estado = 'activo'
           AND NOT EXISTS (SELECT 1 FROM "Socio" s WHERE s.id_usuario = u.id_usuario)`, [data.id_usuario]);
         if (!valid.rows.length) return res.status(409).json({ error: 'La cuenta no existe, no es socio o ya está vinculada.' });
       } else data.id_usuario = null;
@@ -1337,10 +1350,10 @@ app.put('/api/:tabla/:id', async (req, res) => {
     delete data[pk];
 
     if (tabla === 'Socio') {
-      if (req.usuario.rol !== 'admin') return res.status(403).json({ error: 'Solo el administrador puede modificar socios.' });
+      if (!['admin', 'cajero'].includes(req.usuario.rol)) return res.status(403).json({ error: 'No tiene permiso para modificar socios.' });
       if (data.id_usuario != null && data.id_usuario !== '') {
         const valid = await con.query(`SELECT u.id_usuario FROM "Usuario" u
-          WHERE u.id_usuario = $1 AND u.rol = 'socio'
+          WHERE u.id_usuario = $1 AND u.rol = 'socio' AND u.estado = 'activo'
           AND NOT EXISTS (SELECT 1 FROM "Socio" s WHERE s.id_usuario = u.id_usuario AND s.id_socio <> $2)`, [data.id_usuario, Number(id)]);
         if (!valid.rows.length) return res.status(409).json({ error: 'La cuenta no existe, no es socio o pertenece a otro socio.' });
       } else data.id_usuario = null;
@@ -1364,28 +1377,32 @@ app.put('/api/:tabla/:id', async (req, res) => {
   }
 });
 
-app.delete('/api/:tabla/:id', async (req, res) => {
-  const { tabla, id } = req.params;
-  if (!tablaValida(tabla)) return res.status(404).json({ error: 'Recurso no válido.' });
-
+// La eliminación genérica se limita exclusivamente a socios.
+app.delete('/api/:tabla/:id', soloRoles('admin', 'cajero'), async (req, res) => {
+  const { tabla } = req.params;
+  if (tabla !== 'Socio') return res.status(403).json({ error: 'La eliminación de este módulo no está autorizada por esta ruta.' });
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ error: 'ID inválido.' });
+  const client = await con.connect();
   try {
-    const pk = TABLES[tabla].pk; // ✅ Corrige id_cuenta para Cuenta_ahorro.
-    const result = await con.query(
-      `DELETE FROM "${tabla}" WHERE "${pk}" = $1 RETURNING "${pk}"`,
-      [Number(id)]
-    );
-
-    if (result.rows.length === 0) return res.status(404).json({ error: 'Registro no encontrado.' });
-    res.json({ ok: true, id: result.rows[0][pk] });
-  } catch (e) {
-    // 23503 = foreign_key_violation
-    if (e.code === '23503') {
-      return res.status(409).json({
-        error: 'No se puede eliminar este registro porque tiene información relacionada en otros módulos.'
-      });
+    await client.query('BEGIN');
+    const socio = await client.query('SELECT id_socio, estado FROM "Socio" WHERE id_socio=$1 FOR UPDATE', [id]);
+    if (!socio.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Socio no encontrado.' }); }
+    await client.query('SAVEPOINT intentar_borrar');
+    let accion = 'eliminado';
+    try {
+      await client.query('DELETE FROM "Socio" WHERE id_socio=$1', [id]);
+      await client.query('RELEASE SAVEPOINT intentar_borrar');
+    } catch(e) {
+      await client.query('ROLLBACK TO SAVEPOINT intentar_borrar');
+      if (e.code !== '23503') throw e;
+      await client.query('UPDATE "Socio" SET estado=$1 WHERE id_socio=$2', ['inactivo', id]);
+      accion = 'desactivado';
     }
-    respuestaError(res, e);
-  }
+    await client.query('COMMIT');
+    res.json({ ok:true, id, accion, mensaje: accion === 'desactivado' ? 'Socio desactivado: se conserva su historial financiero.' : 'Socio eliminado definitivamente.' });
+  } catch(e) { await client.query('ROLLBACK').catch(()=>{}); respuestaError(res,e); }
+  finally { client.release(); }
 });
 
 // ================================================================
