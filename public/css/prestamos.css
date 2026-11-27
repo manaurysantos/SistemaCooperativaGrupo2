@@ -1,209 +1,97 @@
-/* RESUMEN TARJETAS */
+/* Préstamos (también lo cargan Pagos y Reportes) */
 
-.resumen-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 16px;
-}
-
-.resumen-card {
-    border-radius: 10px;
-    padding: 20px 24px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-}
-
-.resumen-label {
+/* Acciones de cada fila */
+.btn-evaluar,
+.btn-aprobar,
+.btn-rechazar,
+.btn-amortizacion {
+    padding: 6px 12px;
     font-size: 0.8rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    opacity: 0.75;
+    border-radius: var(--r-sm);
 }
-
-.resumen-valor {
-    font-size: 1.6rem;
-    font-weight: 700;
-}
-
-.resumen-total {
-    background: #ebf8ff;
-    color: #2c5282;
-}
-
-.resumen-aprobados {
-    background: #c6f6d5;
-    color: #22543d;
-}
-
-.resumen-pendientes {
-    background: #fefcbf;
-    color: #744210;
-}
-
-.resumen-count {
-    background: #e9d8fd;
-    color: #44337a;
-}
-
-
-/* FILTROS */
-
-.filtro-select {
-    padding: 8px 12px;
-    border: 1px solid #cbd5e0;
-    border-radius: 6px;
-    font-size: 0.88rem;
-    color: #2d3748;
-    background: #fff;
-    cursor: pointer;
-}
-
-.filtro-select:focus {
-    outline: none;
-    border-color: #4299e1;
-    box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.15);
-}
-
-
-/* BADGES ESTADO */
-
-.badge-solicitado {
-    background: #bee3f8;
-    color: #2a4365;
-}
-
-.badge-en_revision {
-    background: #e9d8fd;
-    color: #44337a;
-}
-
-.badge-aprobado {
-    background: #c6f6d5;
-    color: #22543d;
-}
-
-.badge-rechazado {
-    background: #fed7d7;
-    color: #742a2a;
-}
-
-.badge-desembolsado {
-    background: #b2f5ea;
-    color: #234e52;
-}
-
-.badge-pagado {
-    background: #e2e8f0;
-    color: #4a5568;
-}
-
-
-/* BADGES CUOTA */
-
-.badge-pendiente {
-    background: #fefcbf;
-    color: #744210;
-}
-
-.badge-pagada {
-    background: #c6f6d5;
-    color: #22543d;
-}
-
-.badge-vencida {
-    background: #fed7d7;
-    color: #742a2a;
-}
-
-
-/* MONTOS */
-
-.monto {
-    font-weight: 700;
-    color: #2b6cb0;
-}
-
-.monto-verde {
-    color: #22543d;
-    font-weight: 700;
-}
-
-.monto-rojo {
-    color: #742a2a;
-    font-weight: 700;
-}
-
-
-/* BOTONES ACCIÓN */
 
 .btn-evaluar {
-    background: #e9d8fd;
-    color: #44337a;
-    padding: 5px 10px;
-    font-size: 0.78rem;
+    background: #ece3f8;
+    color: #4b2f85;
 }
 
 .btn-evaluar:hover {
-    background: #9f7aea;
-    color: white;
+    background: #7a52c7;
+    color: #fff;
 }
 
 .btn-aprobar {
-    background: #68d391;
-    color: #22543d;
-    padding: 5px 10px;
-    font-size: 0.78rem;
+    background: var(--hoja-claro);
+    color: #1c5a0e;
 }
 
 .btn-aprobar:hover {
-    background: #38a169;
-    color: white;
+    background: var(--hoja);
+    color: #fff;
 }
 
 .btn-rechazar {
-    background: #fc8181;
-    color: #742a2a;
-    padding: 5px 10px;
-    font-size: 0.78rem;
+    background: var(--peligro-claro);
+    color: #8e2620;
 }
 
 .btn-rechazar:hover {
-    background: #e53e3e;
-    color: white;
+    background: var(--peligro);
+    color: #fff;
 }
 
 .btn-amortizacion {
-    background: #bee3f8;
-    color: #2a4365;
-    padding: 5px 10px;
-    font-size: 0.78rem;
+    background: var(--rio-claro);
+    color: #14507f;
 }
 
 .btn-amortizacion:hover {
-    background: #4299e1;
-    color: white;
+    background: var(--rio);
+    color: #fff;
 }
 
+/* En la ventana de evaluación, los botones de decisión son los protagonistas */
+#eval-decision .btn {
+    padding: 11px 22px;
+    font-size: 0.92rem;
+    border-radius: var(--r-md);
+}
 
-/* CAJA DE EVALUACIÓN */
+#eval-decision .btn-aprobar {
+    background: var(--hoja);
+    color: #fff;
+}
 
+#eval-decision .btn-aprobar:hover {
+    background: #3f7f1d;
+}
+
+#eval-decision .btn-rechazar {
+    background: var(--peligro);
+    color: #fff;
+}
+
+#eval-decision .btn-rechazar:hover {
+    background: #952a23;
+}
+
+/* Caja de evaluación / cálculo de cuota */
 .evaluacion-box {
-    background: #f7fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    padding: 16px 20px;
+    background: var(--papel);
+    border: 1px solid var(--linea);
+    border-radius: var(--r-md);
+    padding: 6px 20px;
     margin-top: 8px;
-    font-size: 0.9rem;
+    font-size: 0.92rem;
 }
 
 .evaluacion-box .eval-item {
     display: flex;
     justify-content: space-between;
-    padding: 6px 0;
-    border-bottom: 1px solid #edf2f7;
+    align-items: baseline;
+    gap: 16px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--linea);
 }
 
 .evaluacion-box .eval-item:last-child {
@@ -211,45 +99,38 @@
 }
 
 .eval-label {
-    color: #718096;
+    color: var(--tinta-suave);
 }
 
 .eval-valor {
-    font-weight: 600;
-    color: #2d3748;
+    font-weight: 700;
+    color: var(--tinta);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
 }
 
 .eval-aprobado {
-    color: #22543d;
-    font-weight: 700;
+    color: #1c5a0e;
+    font-weight: 800;
 }
 
 .eval-revisar {
-    color: #744210;
-    font-weight: 700;
+    color: #8a5a00;
+    font-weight: 800;
 }
 
 .eval-rechazar {
-    color: #742a2a;
-    font-weight: 700;
+    color: #a52f27;
+    font-weight: 800;
 }
 
-
-/* MODAL ANCHO */
-
-.modal-wide {
-    max-width: 780px;
-}
-
-
-/* TABLA AMORTIZACIÓN */
-
+/* Tabla de amortización */
 .tabla-amort th {
     font-size: 0.78rem;
 }
 
 .tabla-amort td {
-    font-size: 0.83rem;
+    font-size: 0.85rem;
 }
 
 .cuota-pagada td {
@@ -257,36 +138,23 @@
     text-decoration: line-through;
 }
 
-
-/* 🔥 SOLUCIÓN AL BUG DEL SCROLL PARA PRÉSTAMOS LARGOS 🔥 */
-
+/* Préstamos largos: la tabla se desplaza dentro de la ventana y el
+   encabezado de columnas se queda fijo */
 #modal-amortizacion .tabla-container {
     max-height: 55vh;
-    /* Limita la altura máxima al 55% de la pantalla */
     overflow-y: auto;
-    /* Activa la barra de desplazamiento vertical */
     display: block;
-    /* Obliga al contenedor a respetar el max-height */
-    border-bottom: 1px solid #e2e8f0;
-    /* Un borde sutil abajo para que se vea limpio */
 }
-
-
-/* Truco para que los encabezados (N°, Monto, Capital, etc.) se queden fijos al bajar */
 
 #modal-amortizacion table thead th {
     position: sticky;
     top: 0;
     z-index: 10;
-    background-color: #f8fafc;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    background: #ecf3e8;
+    box-shadow: 0 1px 0 var(--linea-fuerte);
 }
 
-.toolbar {
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-    margin-bottom: 20px;
+/* Texto auxiliar que el JS pinta con color fijo dentro de la evaluación */
+.evaluacion-box [style*="718096"] {
+    color: var(--tinta-suave) !important;
 }

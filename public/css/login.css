@@ -1,106 +1,156 @@
-/* Estilos específicos para el módulo de Login */
+/* ==========================================================================
+   Inicio de sesión
+   Pantalla dividida: la ilustración de la cooperativa a la izquierda y el
+   acceso sobre verde bosque a la derecha.
+   ========================================================================== */
 
 .login-body {
-    background: url("../img/imagen.png") no-repeat center center fixed;
-    background-size: cover;
-    display: flex;
-    align-items: center;
-    justify-content: center;
     min-height: 100vh;
-    margin: 0;
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(100vh, auto);
+    background: var(--bosque);
+}
+
+/* Panel de la ilustración */
+.login-body::before {
+    content: "";
+    grid-column: 1;
+    grid-row: 1;
+    background: #fefefe url("../img/imagen.png") center / contain no-repeat;
+}
+
+/* Anillo de tres colores, el mismo del encabezado interior */
+.login-body::after {
+    content: "";
+    position: fixed;
+    right: -150px;
+    bottom: -190px;
+    width: 460px;
+    height: 460px;
+    border-radius: 50%;
+    background: conic-gradient(from 210deg, #3d93d6 0 120deg, #6dbb3c 120deg 240deg, #f08a3a 240deg 360deg);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 14px), #000 calc(100% - 13px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 14px), #000 calc(100% - 13px));
+    opacity: 0.55;
+    pointer-events: none;
 }
 
 .login-container {
+    grid-column: 2;
+    grid-row: 1;
+    position: relative;
+    z-index: 1;
+    align-self: center;
+    justify-self: center;
     width: 100%;
-    max-width: 420px;
-    padding: 20px;
+    max-width: 500px;
+    padding: 40px clamp(20px, 4vw, 44px);
 }
 
-.login-header {
-    text-align: center;
-    margin-bottom: 30px;
-    background: transparent;
+.login-container main {
+    max-width: none;
+    margin: 0;
     padding: 0;
-    box-shadow: none;
+    display: block;
+}
+
+/* Título de marca sobre el verde */
+.login-header {
+    display: block;
+    overflow: visible;
+    background: none;
+    padding: 0;
+    margin-bottom: 26px;
+    text-align: left;
+}
+
+.login-header::after {
+    display: none;
 }
 
 .login-header h1 {
-    font-size: 1.8rem;
-    color: #01060f;
-    margin-bottom: 5px;
+    display: block;
+    font-size: clamp(2rem, 4vw, 2.7rem);
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    color: #fff;
 }
 
+.login-header h1::before {
+    display: none;
+}
+
+.login-header p {
+    margin: 8px 0 0;
+    font-family: var(--f-texto);
+    font-size: 1.02rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: rgba(255, 255, 255, 0.82);
+}
+
+/* Tarjeta de acceso */
 .login-card {
-    padding: 40px !important;
-    text-align: center;
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.30);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
+    padding: 34px clamp(22px, 4vw, 38px) 36px;
+    text-align: left;
+    background: #fff;
+    border: none;
+    border-radius: 22px;
+    box-shadow: 0 28px 60px -24px rgba(0, 0, 0, 0.55);
 }
 
 .login-icon {
-    font-size: 3rem;
-    margin-bottom: 15px;
+    width: 54px;
+    height: 54px;
+    display: grid;
+    place-items: center;
+    margin-bottom: 16px;
+    font-size: 1.6rem;
+    background: var(--hoja-claro);
+    border-radius: 16px;
 }
 
 .login-card h2 {
-    margin-bottom: 5px;
-    font-size: 1.5rem;
-    color: #2d3748;
+    margin-bottom: 4px;
+    font-size: 1.65rem;
+    font-weight: 800;
+    color: var(--tinta);
 }
 
 .login-subtitle {
-    color: #718096;
-    font-size: 0.9rem;
-    margin-bottom: 30px;
+    margin-bottom: 26px;
+    color: var(--tinta-suave);
+    font-size: 0.95rem;
 }
 
 .login-card .campo {
-    text-align: left;
-    margin-bottom: 20px;
-}
-
-.login-card label {
-    display: block;
-    margin-bottom: 8px;
-    font-weight: 600;
-    color: #4a5568;
-    font-size: 0.9rem;
-}
-
-.login-card input[type="text"],
-.login-card input[type="password"],
-.login-card input[type="email"] {
-    width: 100%;
-    padding: 12px;
-    border: 1px solid #cbd5e0;
-    border-radius: 6px;
-    box-sizing: border-box;
+    margin-bottom: 18px;
 }
 
 .login-opciones {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 25px;
-    font-size: 0.85rem;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 24px;
+    font-size: 0.88rem;
 }
 
 .checkbox-label {
     display: flex;
     align-items: center;
     gap: 8px;
-    color: #4a5568;
+    font-weight: 500;
+    color: var(--tinta-suave);
     cursor: pointer;
 }
 
 .link-recuperar {
-    color: #3182ce;
+    color: var(--rio);
     text-decoration: none;
-    font-weight: 500;
+    font-weight: 600;
 }
 
 .link-recuperar:hover {
@@ -109,31 +159,18 @@
 
 .btn-block {
     width: 100%;
-    padding: 12px;
+    padding: 14px;
     font-size: 1rem;
-    font-weight: 600;
-    cursor: pointer;
 }
 
 .login-footer {
-    text-align: center;
-    margin-top: 30px;
-    color: #a0aec0;
-    font-size: 0.8rem;
+    margin-top: 26px;
+    text-align: left;
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 0.82rem;
 }
 
-
-/* Ajuste para el mensaje de error en login */
-
-.mensaje {
-    margin-top: 20px;
-    padding: 12px;
-    border-radius: 8px;
-    font-size: 0.9rem;
-}
-
-
-/* ---- Modal de recuperación con código por correo ---- */
+/* ---- Ventana de recuperación de contraseña ---- */
 
 .login-modal {
     text-align: left;
@@ -143,37 +180,25 @@
     margin-bottom: 14px;
 }
 
-.login-modal label {
-    display: block;
-    margin-bottom: 6px;
-    font-weight: 600;
-    color: #4a5568;
-    font-size: 0.9rem;
-}
-
-.login-modal input[type="email"],
-.login-modal input[type="text"],
-.login-modal input[type="password"] {
-    width: 100%;
-    padding: 12px;
-    border: 1px solid #cbd5e0;
-    border-radius: 6px;
-    box-sizing: border-box;
-}
-
 .login-modal .mensaje {
-    margin: 0 0 14px 0;
+    margin: 0 0 14px;
+}
+
+.login-modal .modal-acciones {
+    flex-direction: row;
+    justify-content: flex-end;
 }
 
 .input-codigo {
-    font-size: 1.6rem;
+    font-family: var(--f-titulo);
+    font-size: 1.7rem;
     letter-spacing: 0.5rem;
     text-align: center;
-    font-weight: 700;
+    font-weight: 800;
 }
 
 .reenviar-texto {
-    font-size: 0.85rem;
+    font-size: 0.88rem;
     margin-top: 4px;
 }
 
@@ -181,10 +206,11 @@
     background: none;
     border: 0;
     padding: 0;
-    color: #3182ce;
-    font-weight: 600;
+    color: var(--rio);
+    font-weight: 700;
     cursor: pointer;
     font-size: inherit;
+    font-family: inherit;
 }
 
 .link-boton:hover:not(:disabled) {
@@ -192,6 +218,36 @@
 }
 
 .link-boton:disabled {
-    color: #ec3806;
+    color: #8a998f;
     cursor: not-allowed;
+}
+
+/* ---- Pantallas estrechas: banner arriba, acceso debajo ---- */
+
+@media (max-width: 900px) {
+    .login-body {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: 190px minmax(calc(100vh - 190px), auto);
+        align-items: start;
+    }
+    .login-body::before {
+        grid-column: 1;
+        grid-row: 1;
+        align-self: stretch;
+        background-size: cover;
+        background-position: center 40%;
+    }
+    .login-container {
+        grid-column: 1;
+        grid-row: 2;
+        align-self: start;
+        padding-top: 30px;
+        padding-bottom: 36px;
+    }
+    .login-body::after {
+        width: 320px;
+        height: 320px;
+        right: -130px;
+        bottom: -130px;
+    }
 }

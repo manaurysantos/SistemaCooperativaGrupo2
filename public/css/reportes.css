@@ -1,73 +1,65 @@
-/* Estilos específicos para el módulo de Reportes */
+/* Reportes */
 
 .acciones-reporte {
     display: flex;
     gap: 10px;
+    flex-wrap: wrap;
+}
+
+.btn-pdf,
+.btn-excel {
+    padding: 9px 18px;
+    font-size: 0.86rem;
+    color: #fff;
 }
 
 .btn-pdf {
-    background: #e53e3e;
-    color: white;
-    padding: 8px 16px;
-    font-size: 0.85rem;
+    background: var(--peligro);
 }
 
 .btn-pdf:hover {
-    background: #c53030;
+    background: #952a23;
 }
 
 .btn-excel {
-    background: #38a169;
-    color: white;
-    padding: 8px 16px;
-    font-size: 0.85rem;
+    background: var(--hoja);
 }
 
 .btn-excel:hover {
-    background: #2f855a;
+    background: #3f7f1d;
 }
 
 .info-reporte-box {
-    background: #edf2f7;
-    padding: 12px 20px;
-    border-radius: 6px;
+    background: var(--rio-claro);
+    padding: 13px 18px;
+    border-radius: var(--r-md);
     margin-bottom: 16px;
-    font-size: 0.9rem;
-    color: #4a5568;
-    border-left: 4px solid #718096;
+    font-size: 0.92rem;
+    color: #0f4673;
+    border-left: 5px solid var(--rio);
 }
 
+.info-reporte-box p {
+    margin: 0;
+}
 
-/* Estilos para celdas de totales en reportes */
-
+/* Totales */
 .fila-total {
-    background: #f7fafc;
+    background: var(--papel);
     font-weight: 700;
-    border-top: 2px solid #cbd5e0;
+    border-top: 2px solid var(--linea-fuerte);
 }
 
+/* Cabecera oscura para distinguir el reporte de las tablas de gestión */
 #tabla-reporte th {
-    background: #2d3748;
-    color: white;
-    text-transform: uppercase;
-    font-size: 0.75rem;
-    letter-spacing: 0.05em;
+    background: var(--bosque);
+    color: #fff;
+    font-size: 0.8rem;
+    border-bottom: none;
 }
-
-
-/* Animación de carga para reportes largos */
 
 .generando-overlay {
     text-align: center;
     padding: 40px;
-    color: #718096;
-}
-
-.toolbar {
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-    margin-bottom: 20px;
+    color: var(--tinta-suave);
 }

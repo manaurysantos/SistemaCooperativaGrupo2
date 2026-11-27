@@ -6,96 +6,40 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Usuarios - COOPBARAHONA</title>
     <link rel="stylesheet" href="./css/socios.css">
-    <style>
-        .wrap {
-            max-width: 1100px;
-            margin: 30px auto;
-            padding: 0 16px
-        }
-        
-        .toolbar {
-            display: flex;
-            gap: 10px;
-            flex-wrap: wrap;
-            margin-bottom: 20px
-        }
-        
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            background: #fff
-        }
-        
-        .card2 {
-            background: #fff;
-            padding: 20px;
-            border-radius: 12px;
-            margin-bottom: 24px
-        }
-        
-        th,
-        td {
-            padding: 10px;
-            border-bottom: 1px solid #ddd;
-            text-align: left
-        }
-        
-        .grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-            gap: 12px
-        }
-        
-        input,
-        select {
-            width: 100%;
-            padding: 10px
-        }
-        
-        .msg {
-            padding: 10px;
-            margin: 10px 0;
-            border-radius: 8px;
-            display: none
-        }
-        
-        .ok {
-            background: #d1fae5
-        }
-        
-        .err {
-            background: #fee2e2
-        }
-    </style>
 </head>
 
 <body>
-    <div class="wrap">
-        <h1>👥 Administración de Usuarios</h1>
+
+    <header>
+        <h1>Sistema de Control de Cooperativas - COOPBARAHONA</h1>
+        <p>Usuarios y Roles</p>
         <div class="toolbar">
-            <a class="btn btn-secondary" href="./index.html">← Menu Principal</a>
-            <button class="btn btn-logout" onclick="COOPAuth.logout()">
-    Cerrar sesión
-</button>
+            <a class="btn btn-secondary" href="./index.html">← Menú Principal</a>
+            <button class="btn btn-logout" onclick="COOPAuth.logout()">Cerrar sesión</button>
         </div>
+    </header>
+
+    <main>
         <div id="mensaje-usuarios" class="msg"></div>
 
-        <section class="card2">
+        <section class="card">
             <h2>Crear usuario</h2>
             <form id="form-usuario">
-                <div class="grid">
-                    <div><label>Usuario</label><input id="u-username" required></div>
-                    <div><label>Correo</label><input id="u-email" type="email"></div>
-                    <div><label>Contraseña</label><input id="u-password" type="password" minlength="8" required></div>
-                    <div><label>Rol</label><select id="u-rol"><option>admin</option><option selected>cajero</option><option>socio</option></select></div>
+                <div class="form-grid">
+                    <div class="campo"><label for="u-username">Usuario</label><input id="u-username" required></div>
+                    <div class="campo"><label for="u-email">Correo</label><input id="u-email" type="email"></div>
+                    <div class="campo"><label for="u-password">Contraseña</label><input id="u-password" type="password" minlength="8" required></div>
+                    <div class="campo"><label for="u-rol">Rol</label><select id="u-rol"><option>admin</option><option selected>cajero</option><option>socio</option></select></div>
                 </div>
-                <button class="btn btn-primary" type="submit" style="margin-top:12px">Crear usuario</button>
+                <div class="form-acciones">
+                    <button class="btn btn-primary" type="submit">Crear usuario</button>
+                </div>
             </form>
         </section>
 
-        <section class="card2">
+        <section class="card">
             <h2>Usuarios registrados</h2>
-            <div style="overflow:auto">
+            <div class="tabla-container">
                 <table>
                     <thead>
                         <tr>
@@ -112,7 +56,7 @@
             </div>
         </section>
 
-    </div>
+    </main>
     <script src="./js/auth.js"></script>
     <script src="./js/usuarios.js"></script>
 </body>

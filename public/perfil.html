@@ -2,127 +2,74 @@
 <html lang="es">
 
 <head>
-    <!-- CONFIGURACIÓN GENERAL -->
     <meta charset="UTF-8">
-
     <meta name="viewport" content="width=device-width, initial-scale=1">
-
     <title>Mi Perfil - COOPBARAHONA</title>
-
-    <!-- HOJA DE ESTILOS -->
     <link rel="stylesheet" href="./css/socios.css">
-
-    <!-- ESTILOS DE MI PERFIL -->
-    <style>
-        .wrap {
-            max-width: 700px;
-            margin: 40px auto;
-            padding: 16px;
-        }
-        
-        .box {
-            background: #fff;
-            padding: 24px;
-            border-radius: 12px;
-        }
-        
-        .campo {
-            margin: 12px 0;
-        }
-        
-        .campo input {
-            width: 100%;
-            padding: 10px;
-        }
-    </style>
-
 </head>
 
 <body>
 
-    <!-- CONTENEDOR PRINCIPAL -->
-    <div class="wrap">
+    <header>
+        <h1>Sistema de Control de Cooperativas - COOPBARAHONA</h1>
+        <p>Mi Perfil</p>
+        <div class="toolbar">
+            <a class="btn btn-secondary" href="./index.html">← Menú Principal</a>
+        </div>
+    </header>
 
-        <!-- BOTÓN REGRESAR AL DASHBOARD -->
-        <a class="btn btn-secondary" href="./index.html">
-            ← Menu Principal
-        </a>
+    <div class="wrap wrap-estrecho">
 
-        <!-- SECCIÓN DE PERFIL -->
-        <div class="box">
+        <div class="card2">
 
-            <h1>🔐 Mi Perfil y Contraseña</h1>
+            <h2>🔐 Mi perfil y contraseña</h2>
 
-            <!-- DATOS DEL USUARIO -->
+            <!-- Datos del usuario (los rellena perfil.js) -->
             <div id="perfil-datos"></div>
 
-            <!-- FORMULARIO DE CONTRASEÑA -->
+            <!-- Formulario de cambio de contraseña -->
             <form id="perfil-pass">
 
-                <!-- CONTRASEÑA ACTUAL -->
                 <div class="campo">
-
-                    <label for="perfil-actual">
-                        Contraseña actual
-                    </label>
-
+                    <label for="perfil-actual">Contraseña actual</label>
                     <input id="perfil-actual" type="password" required>
-
                 </div>
 
-                <!-- NUEVA CONTRASEÑA -->
                 <div class="campo">
-
-                    <label for="perfil-nueva">
-                        Nueva contraseña
-                    </label>
-
+                    <label for="perfil-nueva">Nueva contraseña</label>
                     <input id="perfil-nueva" type="password" minlength="8" required>
-
                 </div>
 
-                <!-- CONFIRMAR CONTRASEÑA -->
                 <div class="campo">
-
-                    <label for="perfil-conf">
-                        Confirmar nueva contraseña
-                    </label>
-
+                    <label for="perfil-conf">Confirmar nueva contraseña</label>
                     <input id="perfil-conf" type="password" minlength="8" required>
-
                 </div>
 
-                <!-- ENVIAR CÓDIGO AL CORREO -->
-                <button type="button" class="btn btn-secondary" id="perfil-enviar-codigo">
-                    📧 Enviar código a mi correo
-                </button>
-
-                <!-- CÓDIGO DE VERIFICACIÓN -->
+                <!-- Código de verificación enviado al correo -->
                 <div class="campo" id="perfil-codigo-box" style="display: none;">
-
-                    <label for="perfil-codigo">
-                        Código de verificación (6 dígitos)
-                    </label>
-
+                    <label for="perfil-codigo">Código de verificación (6 dígitos)</label>
                     <input id="perfil-codigo" type="text" inputmode="numeric" maxlength="6" pattern="\d{6}" autocomplete="one-time-code">
-
                 </div>
 
-                <!-- CAMBIAR CONTRASEÑA -->
-                <button class="btn btn-primary" id="perfil-cambiar" style="display: none;">
-                    Cambiar contraseña
-                </button>
+                <div class="form-acciones">
+                    <button type="button" class="btn btn-secondary" id="perfil-enviar-codigo">
+                        📧 Enviar código a mi correo
+                    </button>
+
+                    <button class="btn btn-primary" id="perfil-cambiar" style="display: none;">
+                        Cambiar contraseña
+                    </button>
+                </div>
 
             </form>
 
-            <!-- MENSAJES DE CONFIRMACIÓN O ERROR -->
+            <!-- Mensajes de confirmación o error -->
             <p id="perfil-msg"></p>
 
         </div>
 
     </div>
 
-    <!-- ARCHIVOS JAVASCRIPT -->
     <script src="./js/auth.js"></script>
 
     <script src="./js/perfil.js"></script>

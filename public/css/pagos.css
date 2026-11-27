@@ -1,65 +1,23 @@
-/* Estilos específicos para el módulo de Pagos */
-
-.resumen-rechazados {
-    background: #fff5f5;
-    color: #822727;
-}
-
-
-/* Badges de estado de pago */
-
-.badge-completado {
-    background: #c6f6d5;
-    color: #22543d;
-}
-
-.badge-parcial {
-    background: #feebc8;
-    color: #744210;
-}
-
-
-/* Estilo para filas de mora alta */
+/* Pagos */
 
 .fila-mora-alta {
-    background-color: #fff5f5;
+    background-color: var(--peligro-claro);
 }
-
-
-/* Ajustes para el selector de cuotas */
 
 #cuotaId option {
     padding: 8px;
 }
 
-
-/* Contenedor de info de pago */
-
+/* Resumen del pago que se está registrando */
 #info-pago {
-    border-left: 4px solid #4299e1;
+    border-left: 5px solid var(--rio);
 }
-
-
-/* Resaltado de mora en la tabla */
 
 .mora-valor {
-    color: #e53e3e;
-    font-weight: 600;
+    color: #a52f27;
+    font-weight: 700;
 }
-
-
-/* Estilo para el total en el historial */
 
 .total-pagado-celda {
     font-weight: 700;
-    color: #2c5282;
-}
-
-.toolbar {
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-    margin-bottom: 20px;
 }
